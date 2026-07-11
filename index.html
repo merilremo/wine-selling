@@ -303,11 +303,19 @@ h1.page-title{font-family:var(--font-display);font-weight:600;font-size:28px;mar
 .my-location-dot{
   position:relative;width:14px;height:14px;border-radius:50%;
   background:#3B82F6;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25), 0 2px 6px rgba(0,0,0,.4);
+  z-index:2;
 }
 .my-location-pulse{
   position:absolute;top:50%;left:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;
   background:rgba(59,130,246,.55);animation:mylocpulse 2.2s ease-out infinite;
+  z-index:1;
 }
+.my-location-cone{
+  position:absolute;top:50%;left:50%;width:56px;height:56px;margin:-28px 0 0 -28px;
+  background:conic-gradient(from -30deg, rgba(59,130,246,.38) 0deg 60deg, transparent 60deg 360deg);
+  transform-origin:50% 50%;transform:rotate(0deg);display:none;pointer-events:none;z-index:0;
+}
+.my-location-wrap{position:relative;width:14px;height:14px;}
 @keyframes mylocpulse{
   0%{ transform:scale(1); opacity:.7; }
   100%{ transform:scale(3.4); opacity:0; }
@@ -688,9 +696,74 @@ let mapPendingLocation = null;
 let myLocationMarker = null;
 let myLocationWatchId = null;
 
+let currentHeading = null;
+let headingListenerActive = false;
+
+function applyHeadingToMarker(){
+  if(!myLocationMarker || currentHeading==null) return;
+  const el = myLocationMarker._icon;
+  if(!el) return;
+  const cone = el.querySelector('.my-location-cone');
+  if(cone){
+    cone.style.display = 'block';
+    cone.style.transform = `rotate(${currentHeading}deg)`;
+  }
+}
+
+function handleOrientation(e){
+  let heading = null;
+  if(typeof e.webkitCompassHeading === 'number'){
+    heading = e.webkitCompassHeading;
+  } else if(e.absolute && typeof e.alpha === 'number'){
+    heading = 360 - e.alpha;
+  } else if(typeof e.alpha === 'number'){
+    heading = 360 - e.alpha;
+  }
+  if(heading==null || isNaN(heading)) return;
+  currentHeading = (heading + 360) % 360;
+  applyHeadingToMarker();
+}
+
+function addOrientationListener(){
+  if(headingListenerActive) return;
+  headingListenerActive = true;
+  if('ondeviceorientationabsolute' in window){
+    window.addEventListener('deviceorientationabsolute', handleOrientation);
+  } else {
+    window.addEventListener('deviceorientation', handleOrientation);
+  }
+}
+
+function requestHeadingPermission(){
+  if(typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
+    DeviceOrientationEvent.requestPermission().then(state=>{
+      if(state === 'granted'){ addOrientationListener(); }
+      else { showToast('Boussole non autorisée — la flèche de direction ne s’affichera pas.'); }
+    }).catch(()=>{});
+  } else if(window.DeviceOrientationEvent){
+    addOrientationListener();
+  }
+}
+function geoErrorToast(err){
+  if(err && err.code === 1){
+    showToast('Localisation refusée — autorise-la dans Réglages > Confidentialité > Service de localisation > Safari.');
+  } else if(err && err.code === 2){
+    showToast('Position introuvable ici — réessaie dehors ou près d’une fenêtre.');
+  } else if(err && err.code === 3){
+    showToast('La recherche de position a expiré — réessaie.');
+  } else {
+    showToast('Position indisponible.');
+  }
+}
+
+let liveLocationErrorShown = false;
 function startLiveLocation(){
   if(!navigator.geolocation) return;
   stopLiveLocation();
+  liveLocationErrorShown = false;
+  if(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission !== 'function'){
+    addOrientationListener();
+  }
   myLocationWatchId = navigator.geolocation.watchPosition(
     pos=>{
       if(!mapInstance) return;
@@ -700,13 +773,16 @@ function startLiveLocation(){
       } else {
         const icon = L.divIcon({
           className:'my-location-icon',
-          html:`<div class="my-location-dot"><div class="my-location-pulse"></div></div>`,
-          iconSize:[18,18], iconAnchor:[9,9]
+          html:`<div class="my-location-wrap"><div class="my-location-cone"></div><div class="my-location-pulse"></div><div class="my-location-dot"></div></div>`,
+          iconSize:[14,14], iconAnchor:[7,7]
         });
         myLocationMarker = L.marker([latitude, longitude], {icon, zIndexOffset:500, interactive:false}).addTo(mapInstance);
       }
+      applyHeadingToMarker();
     },
-    err=>{ /* silent: permission denied or unavailable, dot just won't show */ },
+    err=>{
+      if(!liveLocationErrorShown){ liveLocationErrorShown = true; geoErrorToast(err); }
+    },
     {enableHighAccuracy:true, maximumAge:8000, timeout:10000}
   );
 }
@@ -715,7 +791,13 @@ function stopLiveLocation(){
     navigator.geolocation.clearWatch(myLocationWatchId);
     myLocationWatchId = null;
   }
+  if(headingListenerActive){
+    window.removeEventListener('deviceorientationabsolute', handleOrientation);
+    window.removeEventListener('deviceorientation', handleOrientation);
+    headingListenerActive = false;
+  }
   myLocationMarker = null;
+  currentHeading = null;
 }
 
 function placeTempAddMarker(lat, lng, address){
@@ -1204,7 +1286,8 @@ const App = {
   },
 
   locateMe(){
-    if(!navigator.geolocation){ showToast('Géolocalisation indisponible.'); return; }
+    if(!navigator.geolocation){ showToast('Géolocalisation indisponible sur ce navigateur.'); return; }
+    requestHeadingPermission();
     if(myLocationMarker && mapInstance){
       mapInstance.setView(myLocationMarker.getLatLng(), 15);
       return;
@@ -1214,7 +1297,7 @@ const App = {
         const {latitude,longitude} = pos.coords;
         mapInstance.setView([latitude,longitude], 15);
       }
-    }, ()=> showToast('Position indisponible — vérifie que la localisation est autorisée.'));
+    }, geoErrorToast, {enableHighAccuracy:true, timeout:10000});
   },
 
   completeTask(id){
