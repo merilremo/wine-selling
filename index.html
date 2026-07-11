@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cave">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#151009">
+<title>Cave — carnet de tournée</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..900&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{
+  --bg:#151009;
+  --bg-soft:#1D1610;
+  --surface:#251C14;
+  --surface-2:#2E2318;
+  --border:#3D2E1F;
+  --border-soft:#332818;
+  --text:#F1E6D6;
+  --text-dim:#B0A08C;
+  --text-faint:#7C6C5B;
+  --bordeaux:#7C2438;
+  --bordeaux-2:#9C3A50;
+  --gold:#C89B3C;
+  --gold-soft:#8A6C2C;
+  --green:#5B7A4E;
+  --amber:#B97A3D;
+  --grey:#6E6357;
+  --danger:#A6432F;
+  --radius:14px;
+  --font-display:'Fraunces', serif;
+  --font-body:'Inter', sans-serif;
+  --font-mono:'IBM Plex Mono', monospace;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;height:100%;background:var(--bg);}
+body{
+  font-family:var(--font-body);
+  color:var(--text);
+  -webkit-font-smoothing:antialiased;
+  overscroll-behavior:none;
+}
+#root{max-width:520px;margin:0 auto;height:100vh;position:relative;background:
+  radial-gradient(ellipse at top, rgba(124,36,56,0.10), transparent 55%), var(--bg);
+  display:flex;flex-direction:column;overflow:hidden;}
+::selection{background:var(--gold);color:var(--bg);}
+::-webkit-scrollbar{width:6px;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+a{color:inherit;}
+button{font-family:inherit;}
+input,select,textarea{font-family:inherit;}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+
+/* ---------- layout ---------- */
+#content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:96px;}
+.screen{animation:fade .22s ease;}
+@keyframes fade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+@media (prefers-reduced-motion: reduce){.screen{animation:none;}}
+
+.topbar{
+  position:sticky;top:0;z-index:5;
+  background:linear-gradient(var(--bg) 70%, rgba(21,16,9,0));
+  padding:18px 18px 10px;
+}
+.eyebrow{
+  font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--gold-soft);display:flex;align-items:center;gap:8px;margin-bottom:2px;
+}
+.eyebrow .num{color:var(--gold);}
+h1.page-title{font-family:var(--font-display);font-weight:600;font-size:28px;margin:0 0 2px;letter-spacing:-.01em;}
+.sub{color:var(--text-dim);font-size:14px;margin:0;}
+
+/* profile chip */
+.profile-row{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 6px;}
+.avatar{
+  width:42px;height:42px;border-radius:50%;
+  background:linear-gradient(135deg,var(--bordeaux),var(--bordeaux-2));
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-display);font-weight:600;font-size:17px;color:var(--text);
+  border:1.5px solid var(--gold-soft);flex-shrink:0;
+}
+.profile-chip{display:flex;align-items:center;gap:10px;background:none;border:none;color:var(--text);cursor:pointer;padding:4px;border-radius:12px;}
+.profile-chip:active{background:var(--surface);}
+.profile-chip .who{text-align:left;}
+.profile-chip .who .name{font-family:var(--font-display);font-size:16px;font-weight:600;}
+.profile-chip .who .since{font-size:11.5px;color:var(--text-faint);font-family:var(--font-mono);}
+.iconbtn{
+  width:40px;height:40px;border-radius:50%;border:1px solid var(--border);
+  background:var(--surface);color:var(--gold);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;flex-shrink:0;
+}
+.iconbtn:active{background:var(--surface-2);}
+
+/* section */
+.section{padding:6px 18px 22px;}
+.section-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px;}
+.section-head h2{font-family:var(--font-display);font-size:17px;font-weight:600;margin:0;}
+.section-head .count{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);}
+
+/* task card */
+.task{
+  display:flex;gap:12px;align-items:flex-start;background:var(--surface);
+  border:1px solid var(--border-soft);border-radius:var(--radius);padding:13px 14px;margin-bottom:9px;
+}
+.task.overdue{border-color:rgba(166,67,47,.5);}
+.check{
+  width:22px;height:22px;border-radius:50%;border:1.5px solid var(--gold-soft);flex-shrink:0;
+  background:transparent;cursor:pointer;margin-top:1px;display:flex;align-items:center;justify-content:center;color:var(--gold);
+}
+.check:active{background:var(--surface-2);}
+.task-body{flex:1;min-width:0;}
+.task-text{font-size:14.5px;line-height:1.4;margin:0 0 3px;}
+.task-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.task-date{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);}
+.task-date.due-today{color:var(--gold);}
+.task-date.due-late{color:var(--danger);}
+.task-client{font-size:11.5px;color:var(--bordeaux-2);background:rgba(124,36,56,.18);padding:2px 8px;border-radius:20px;border:1px solid rgba(124,36,56,.35);}
+
+.empty{
+  text-align:center;padding:34px 20px;color:var(--text-faint);border:1px dashed var(--border);border-radius:var(--radius);
+}
+.empty p{margin:6px 0 14px;font-size:13.5px;}
+.empty .tag{font-family:var(--font-display);font-size:16px;color:var(--text-dim);}
+
+/* fab */
+.fab{
+  position:fixed;right:calc(50% - 260px + 20px);bottom:96px;z-index:20;
+  width:54px;height:54px;border-radius:50%;background:var(--gold);color:var(--bg);
+  border:none;font-size:26px;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 8px 22px rgba(0,0,0,.5);cursor:pointer;
+}
+@media (max-width:559px){.fab{right:20px;}}
+.fab:active{transform:scale(.94);}
+
+/* bottom nav */
+.navbar{
+  position:absolute;left:0;right:0;bottom:0;height:78px;
+  background:rgba(29,22,16,.92);backdrop-filter:blur(10px);
+  border-top:1px solid var(--border-soft);
+  display:flex;z-index:15;
+}
+.navbtn{
+  flex:1;background:none;border:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  color:var(--text-faint);cursor:pointer;padding-top:6px;
+}
+.navbtn.active{color:var(--gold);}
+.navbtn svg{width:22px;height:22px;}
+.navbtn span{font-size:10.5px;font-family:var(--font-mono);letter-spacing:.04em;}
+
+/* stat card */
+.stats-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px;}
+.stat{background:var(--surface);border:1px solid var(--border-soft);border-radius:var(--radius);padding:14px;}
+.stat .v{font-family:var(--font-mono);font-size:20px;color:var(--gold);}
+.stat .l{font-size:11.5px;color:var(--text-dim);margin-top:2px;}
+
+/* tag / badge (vintage tag signature element) */
+.vtag{
+  display:inline-flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:10.5px;
+  letter-spacing:.05em;padding:3px 9px 3px 7px;border-radius:3px;transform:rotate(-1.2deg);
+  border:1px solid; text-transform:uppercase;
+}
+.vtag .dot{width:6px;height:6px;border-radius:50%;}
+.vtag.st-prospect{color:var(--gold);border-color:var(--gold-soft);background:rgba(200,155,60,.08);}
+.vtag.st-prospect .dot{background:var(--gold);}
+.vtag.st-actif{color:#8FB37C;border-color:rgba(91,122,78,.6);background:rgba(91,122,78,.1);}
+.vtag.st-actif .dot{background:var(--green);}
+.vtag.st-relance{color:#D99A5B;border-color:rgba(185,122,61,.6);background:rgba(185,122,61,.1);}
+.vtag.st-relance .dot{background:var(--amber);}
+.vtag.st-dormant{color:var(--text-faint);border-color:var(--border);background:rgba(255,255,255,.02);}
+.vtag.st-dormant .dot{background:var(--grey);}
+
+/* search */
+.searchwrap{position:relative;margin-bottom:14px;}
+.searchwrap svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--text-faint);width:16px;height:16px;}
+.search{
+  width:100%;background:var(--surface);border:1px solid var(--border-soft);border-radius:24px;
+  padding:11px 14px 11px 36px;color:var(--text);font-size:14px;
+}
+.search::placeholder{color:var(--text-faint);}
+
+/* client list */
+.clientrow{
+  display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--border-soft);
+  cursor:pointer;background:none;border-left:none;border-right:none;border-top:none;width:100%;text-align:left;color:var(--text);
+}
+.clientrow:active{background:var(--surface);}
+.clientrow .initial{
+  width:38px;height:38px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:600;color:var(--gold);flex-shrink:0;
+}
+.clientrow .info{flex:1;min-width:0;}
+.clientrow .cname{font-size:15px;font-weight:600;font-family:var(--font-display);}
+.clientrow .clast{font-size:12px;color:var(--text-faint);font-family:var(--font-mono);}
+.chev{color:var(--text-faint);flex-shrink:0;}
+
+/* product row */
+.prow{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--border-soft);cursor:pointer;background:none;border-left:none;border-right:none;border-top:none;width:100%;text-align:left;color:var(--text);}
+.prow:active{background:var(--surface);}
+.prow .rank{font-family:var(--font-mono);font-size:12px;color:var(--gold-soft);width:22px;flex-shrink:0;}
+.prow .pname{font-size:15px;font-weight:600;font-family:var(--font-display);}
+.prow .pmeta{font-size:11.5px;color:var(--text-faint);font-family:var(--font-mono);}
+.prow .pval{margin-left:auto;text-align:right;flex-shrink:0;}
+.prow .pval .amt{font-family:var(--font-mono);color:var(--gold);font-size:14px;}
+.prow .pval .qty{font-size:10.5px;color:var(--text-faint);}
+
+/* subtabs */
+.subtabs{display:flex;gap:6px;margin-bottom:14px;background:var(--surface);border-radius:24px;padding:4px;border:1px solid var(--border-soft);}
+.subtab{flex:1;border:none;background:none;color:var(--text-dim);padding:9px 0;border-radius:20px;font-size:13px;font-weight:600;cursor:pointer;}
+.subtab.active{background:var(--bordeaux);color:#fff;}
+
+/* detail overlay */
+.overlay{position:absolute;inset:0;background:var(--bg);z-index:30;display:flex;flex-direction:column;}
+.overlay .content{flex:1;overflow-y:auto;padding-bottom:40px;}
+.detail-top{
+  display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border-soft);
+  background:var(--bg-soft);position:sticky;top:0;z-index:2;
+}
+.backbtn{width:36px;height:36px;border-radius:50%;background:var(--surface);border:1px solid var(--border);color:var(--gold);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;}
+.detail-top .title{font-family:var(--font-display);font-size:18px;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+.hero{padding:22px 18px 8px;}
+.hero .big-initial{
+  width:60px;height:60px;border-radius:16px;background:linear-gradient(135deg,var(--surface-2),var(--surface));
+  border:1px solid var(--gold-soft);display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-display);font-size:24px;color:var(--gold);margin-bottom:12px;
+}
+.hero h1{font-family:var(--font-display);font-size:24px;margin:0 0 6px;font-weight:600;}
+.field-row{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--border-soft);}
+.field-row svg{color:var(--gold-soft);flex-shrink:0;width:17px;height:17px;}
+.field-row .fval{font-size:14px;flex:1;}
+.field-row .fval .flabel{font-size:10.5px;color:var(--text-faint);font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:1px;}
+.field-row.linky{cursor:pointer;}
+.field-row.linky:active{background:var(--surface);}
+
+.block{padding:18px;}
+.block h3{font-family:var(--font-display);font-size:15px;margin:0 0 10px;font-weight:600;color:var(--text-dim);}
+.notes-box{background:var(--surface);border:1px solid var(--border-soft);border-radius:var(--radius);padding:14px;font-size:13.5px;line-height:1.6;color:var(--text-dim);white-space:pre-wrap;min-height:50px;}
+.taskbox{background:var(--surface);border:1px solid var(--gold-soft);border-radius:var(--radius);padding:14px;}
+.taskbox .lbl{font-family:var(--font-mono);font-size:10.5px;color:var(--gold);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;}
+
+.order-item{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--border-soft);}
+.order-item:last-child{border-bottom:none;}
+.order-item .oname{font-size:13.5px;font-weight:600;}
+.order-item .osub{font-size:11px;color:var(--text-faint);font-family:var(--font-mono);}
+.order-item .oval{text-align:right;font-family:var(--font-mono);color:var(--gold);font-size:14px;flex-shrink:0;}
+
+.btnrow{display:flex;gap:10px;padding:6px 18px 18px;}
+.btn{
+  flex:1;padding:13px 14px;border-radius:12px;border:none;font-weight:600;font-size:13.5px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+}
+.btn.primary{background:var(--gold);color:var(--bg);}
+.btn.ghost{background:var(--surface);border:1px solid var(--border);color:var(--text);}
+.btn.danger{background:transparent;border:1px solid rgba(166,67,47,.5);color:#D67A65;}
+.btn:active{opacity:.8;}
+
+/* forms */
+.form{padding:18px;}
+.formgroup{margin-bottom:16px;}
+.formgroup label{display:block;font-size:11.5px;font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.05em;color:var(--text-faint);margin-bottom:6px;}
+.formgroup input,.formgroup select,.formgroup textarea{
+  width:100%;background:var(--surface);border:1px solid var(--border-soft);border-radius:10px;
+  padding:12px 13px;color:var(--text);font-size:14.5px;
+}
+.formgroup textarea{min-height:90px;resize:vertical;font-family:inherit;}
+.formgroup input:focus,.formgroup select:focus,.formgroup textarea:focus{border-color:var(--gold-soft);}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.minimap{height:180px;border-radius:var(--radius);overflow:hidden;border:1px solid var(--border-soft);margin-bottom:6px;}
+.hint{font-size:11.5px;color:var(--text-faint);margin-top:6px;}
+
+/* map tab */
+#mapview{height:100%;width:100%;}
+.mapwrap{position:relative;flex:1;min-height:0;}
+.map-search{position:absolute;top:14px;left:14px;right:14px;z-index:1200;}
+.map-search .searchwrap{margin-bottom:0;}
+.locate-btn{position:absolute;bottom:110px;right:14px;z-index:1200;width:44px;height:44px;border-radius:50%;background:var(--surface);border:1px solid var(--border);color:var(--gold);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:pointer;}
+.map-results{position:absolute;top:62px;left:14px;right:14px;z-index:1200;background:var(--surface);border:1px solid var(--border-soft);border-radius:12px;max-height:220px;overflow-y:auto;box-shadow:0 8px 22px rgba(0,0,0,.5);}
+.map-result-item{padding:11px 14px;border-bottom:1px solid var(--border-soft);cursor:pointer;font-size:13.5px;}
+.map-result-item:last-child{border-bottom:none;}
+.map-result-item:active{background:var(--surface-2);}
+.leaflet-popup-content-wrapper{background:var(--surface);color:var(--text);border-radius:10px;}
+.leaflet-popup-tip{background:var(--surface);}
+.popup-name{font-family:var(--font-display);font-weight:600;font-size:14px;cursor:pointer;color:var(--gold);}
+.popup-sub{font-size:11px;color:var(--text-faint);margin-top:2px;}
+
+.temp-pin-wrap{position:relative;width:32px;height:32px;cursor:pointer;}
+.temp-pin-dot{
+  position:absolute;left:8px;bottom:2px;width:16px;height:16px;border-radius:50% 50% 50% 0;
+  background:var(--surface-2);border:2px solid var(--text-dim);transform:rotate(-45deg);
+  box-shadow:0 2px 6px rgba(0,0,0,.5);
+}
+.temp-pin-plus{
+  position:absolute;top:-3px;right:-3px;width:19px;height:19px;border-radius:50%;
+  background:var(--danger);color:#fff;display:flex;align-items:center;justify-content:center;
+  font-size:14px;font-weight:700;line-height:1;border:2px solid var(--bg);box-shadow:0 2px 6px rgba(0,0,0,.55);
+}
+
+.my-location-dot{
+  position:relative;width:14px;height:14px;border-radius:50%;
+  background:#3B82F6;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25), 0 2px 6px rgba(0,0,0,.4);
+}
+.my-location-pulse{
+  position:absolute;top:50%;left:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;
+  background:rgba(59,130,246,.55);animation:mylocpulse 2.2s ease-out infinite;
+}
+@keyframes mylocpulse{
+  0%{ transform:scale(1); opacity:.7; }
+  100%{ transform:scale(3.4); opacity:0; }
+}
+@media (prefers-reduced-motion: reduce){ .my-location-pulse{ animation:none; opacity:0; } }
+
+.tabpage{display:flex;flex-direction:column;height:100%;}
+
+.toast{
+  position:absolute;bottom:96px;left:50%;transform:translateX(-50%);background:var(--surface-2);
+  border:1px solid var(--gold-soft);color:var(--text);padding:10px 18px;border-radius:24px;font-size:13px;
+  z-index:60;box-shadow:0 8px 20px rgba(0,0,0,.5);
+}
+
+.loading-screen{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text-faint);}
+.loading-screen .mark{font-family:var(--font-display);font-size:26px;color:var(--gold);letter-spacing:.02em;}
+</style>
+</head>
+<body>
+<div id="root">
+  <div id="content"><div class="loading-screen"><div class="mark">Cave</div><div>Chargement du carnet…</div>
+    <div style="max-width:260px;font-size:12px;line-height:1.6;margin-top:14px;opacity:.75;">Ça reste bloqué ? Ouvre ce fichier avec Safari ou Chrome (pas un aperçu Mail / Fichiers).</div>
+  </div></div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ===================== STATE ===================== */
+const State = {
+  profile: {name:"", startDate: new Date().toISOString().slice(0,10)},
+  clients: [],
+  products: [],
+  orders: [],
+  tasks: [],
+  tab: "today",
+  crmSub: "clients",
+  detail: null, // {type, id}
+  mapSearch: "",
+  clientSearch: "",
+  productSearch: "",
+  loaded: false
+};
+
+let mapInstance = null;
+let miniMapInstance = null;
+let miniMapPin = null;
+
+/* ===================== STORAGE ===================== */
+/* ===================== SAFE STORAGE ===================== */
+let storageWarningShown = false;
+const memStore = {};
+const safeStorage = (function(){
+  try{
+    const testKey = "__cave_test__";
+    localStorage.setItem(testKey, "1");
+    localStorage.removeItem(testKey);
+    return {
+      get:k=>localStorage.getItem(k),
+      set:(k,v)=>localStorage.setItem(k,v),
+      persistent:true
+    };
+  }catch(e){
+    return {
+      get:k=> (k in memStore ? memStore[k] : null),
+      set:(k,v)=>{ memStore[k]=v; },
+      persistent:false
+    };
+  }
+})();
+
+async function loadAll(){
+  const keys = ["profile","clients","products","orders","tasks"];
+  keys.forEach(k=>{
+    try{
+      const raw = safeStorage.get("cave:"+k);
+      if(raw != null){ State[k] = JSON.parse(raw); }
+    }catch(e){ /* not found yet or unreadable, keep default */ }
+  });
+  State.loaded = true;
+  if(!safeStorage.persistent && !storageWarningShown){
+    storageWarningShown = true;
+    setTimeout(()=> showToast('Stockage indisponible ici — ouvre le fichier dans Safari/Chrome (pas un aperçu) pour que tes données soient conservées.'), 600);
+  }
+}
+async function save(key){
+  try{ safeStorage.set("cave:"+key, JSON.stringify(State[key])); }
+  catch(e){ console.error("save failed", key, e); showToast("Sauvegarde impossible sur cet appareil."); }
+}
+
+/* ===================== UTILS ===================== */
+function uid(){ return Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4); }
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function fmtDate(d){
+  if(!d) return "";
+  const dt = new Date(d+"T00:00:00");
+  return dt.toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'2-digit'});
+}
+function fmtMoney(n){
+  n = Number(n)||0;
+  return n.toLocaleString('fr-FR',{maximumFractionDigits:0})+" €";
+}
+function daysDiff(dateStr){
+  const d = new Date(dateStr+"T00:00:00");
+  const t = new Date(todayStr()+"T00:00:00");
+  return Math.round((d-t)/86400000);
+}
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function initials(name){
+  if(!name) return "?";
+  const parts = name.trim().split(/\s+/);
+  return (parts[0][0]+(parts[1]?parts[1][0]:"")).toUpperCase();
+}
+
+function clientOrders(clientId){ return State.orders.filter(o=>o.clientId===clientId).sort((a,b)=> b.date.localeCompare(a.date)); }
+function clientTotal(clientId){ return clientOrders(clientId).reduce((s,o)=>s+o.quantity*o.unitPrice,0); }
+function clientLastOrderDate(clientId){ const o = clientOrders(clientId); return o.length? o[0].date : null; }
+function clientStatus(client){
+  const last = clientLastOrderDate(client.id);
+  if(!last) return "prospect";
+  const d = -daysDiff(last); // days since
+  if(d<=30) return "actif";
+  if(d<=90) return "relance";
+  return "dormant";
+}
+const STATUS_LABEL = {prospect:"Prospect", actif:"Actif", relance:"À relancer", dormant:"Dormant"};
+
+function productOrders(productId){ return State.orders.filter(o=>o.productId===productId).sort((a,b)=> b.date.localeCompare(a.date)); }
+function productTotal(productId){ return productOrders(productId).reduce((s,o)=>s+o.quantity*o.unitPrice,0); }
+function productQty(productId){ return productOrders(productId).reduce((s,o)=>s+o.quantity,0); }
+
+function clientTasks(clientId){ return State.tasks.filter(t=>t.clientId===clientId && !t.done).sort((a,b)=>a.date.localeCompare(b.date)); }
+
+function showToast(msg){
+  const el = document.createElement('div');
+  el.className='toast'; el.textContent = msg;
+  document.getElementById('root').appendChild(el);
+  setTimeout(()=>el.remove(), 2200);
+}
+
+/* ===================== ICONS ===================== */
+const ICONS = {
+  today:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>',
+  map:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.3"/></svg>',
+  crm:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="15" width="7" height="7" rx="1.5"/><rect x="14" y="15" width="7" height="7" rx="1.5"/></svg>',
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+  pin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.3"/></svg>',
+  user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20c1.6-3.6 4.6-5.5 7.5-5.5s5.9 1.9 7.5 5.5"/></svg>',
+  phone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h3l1.5 4.5L8.5 10a12 12 0 0 0 5.5 5.5l1.5-2 4.5 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4 6.2 2 2 0 0 1 6 4z"/></svg>',
+  chev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>',
+  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
+  locate:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+  price:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 8-9 9-8-8V4h9z"/><circle cx="9" cy="8" r="1.4" fill="currentColor" stroke="none"/></svg>',
+  box:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l9-4 9 4-9 4-9-4z"/><path d="M3 8v8l9 4 9-4V8"/><path d="M12 12v8"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>'
+};
+
+/* ===================== RENDER ROOT ===================== */
+function render(){
+  const el = document.getElementById('content');
+  if(!State.loaded){ return; }
+
+  const active = document.activeElement;
+  let restore = null;
+  if(active && active.id && (active.tagName==='INPUT' || active.tagName==='TEXTAREA')){
+    restore = {id:active.id, start:active.selectionStart, end:active.selectionEnd};
+  }
+
+  let html = '<div class="tabpage">';
+  html += renderTabBody();
+  html += '</div>';
+
+  if(State.tab !== 'map'){
+    html += renderNav();
+    if(State.tab==='today') html += fabHtml('addTask','+');
+  } else {
+    html += renderNav();
+  }
+
+  if(State.detail){
+    html += renderDetail(State.detail);
+  }
+
+  el.innerHTML = html;
+
+  if(State.tab==='map' && !State.detail) initMap();
+  if(State.detail && (State.detail.type==='addClient' || State.detail.type==='editClient')) initMiniMap(State.detail);
+  if(State.detail && State.detail.type==='addOrder'){
+    const sel = document.getElementById('o_product');
+    if(sel) App.fillOrderPrice(sel.value);
+  }
+
+  if(restore){
+    const target = document.getElementById(restore.id);
+    if(target){
+      target.focus();
+      if(typeof target.setSelectionRange === 'function' && restore.start != null){
+        try{ target.setSelectionRange(restore.start, restore.end); }catch(e){}
+      }
+    }
+  }
+}
+
+function fabHtml(action, symbol){
+  return `<button class="fab" onclick="App.go('${action}')">${symbol}</button>`;
+}
+
+function renderNav(){
+  const tabs = [['today','Aujourd’hui','today'],['map','Carte','map'],['crm','Clients','crm']];
+  return `<div class="navbar">
+    ${tabs.map(([id,label,icon])=>`
+      <button class="navbtn ${State.tab===id?'active':''}" onclick="App.setTab('${id}')">
+        ${ICONS[icon]}<span>${label}</span>
+      </button>`).join('')}
+  </div>`;
+}
+
+function renderTabBody(){
+  if(State.tab==='today') return renderToday();
+  if(State.tab==='map') return renderMapTab();
+  if(State.tab==='crm') return renderCRM();
+  return '';
+}
+
+/* ---------- TODAY ---------- */
+function renderToday(){
+  const openTasks = State.tasks.filter(t=>!t.done).sort((a,b)=>a.date.localeCompare(b.date));
+  const groups = {late:[], today:[], week:[], later:[]};
+  openTasks.forEach(t=>{
+    const d = daysDiff(t.date);
+    if(d<0) groups.late.push(t);
+    else if(d===0) groups.today.push(t);
+    else if(d<=7) groups.week.push(t);
+    else groups.later.push(t);
+  });
+
+  const totalCA = State.orders.reduce((s,o)=>s+o.quantity*o.unitPrice,0);
+  const ca30 = State.orders.filter(o=>daysDiff(o.date) >= -30).reduce((s,o)=>s+o.quantity*o.unitPrice,0);
+
+  let body = `<div class="topbar profile-row">
+    <button class="profile-chip" onclick="App.openDetail('profile')">
+      <div class="avatar">${initials(State.profile.name||'Vendeur')}</div>
+      <div class="who">
+        <div class="name">${esc(State.profile.name||'Ton profil')}</div>
+        <div class="since">${State.profile.startDate? 'depuis '+fmtDate(State.profile.startDate) : 'à compléter'}</div>
+      </div>
+    </button>
+  </div>`;
+
+  body += `<div class="section" style="padding-top:4px;">
+    <div class="stats-row">
+      <div class="stat"><div class="v">${fmtMoney(ca30)}</div><div class="l">CA — 30 derniers jours</div></div>
+      <div class="stat"><div class="v">${fmtMoney(totalCA)}</div><div class="l">CA total</div></div>
+    </div>
+  </div>`;
+
+  function section(title, list, tag){
+    if(!list.length) return '';
+    return `<div class="section">
+      <div class="section-head"><h2>${title}</h2><span class="count">${list.length}</span></div>
+      ${list.map(t=>taskCard(t, tag)).join('')}
+    </div>`;
+  }
+
+  body += section('En retard', groups.late, 'late');
+  body += section('Aujourd’hui', groups.today, 'today');
+  body += section('Cette semaine', groups.week, 'week');
+  body += section('Plus tard', groups.later, 'later');
+
+  if(!openTasks.length){
+    body += `<div class="section"><div class="empty">
+      <div class="tag">Rien au programme</div>
+      <p>Ajoute un rappel — une relance, une livraison à préparer, un RDV à caler.</p>
+    </div></div>`;
+  }
+
+  return body;
+}
+
+function taskCard(t, tag){
+  const d = daysDiff(t.date);
+  let dateClass = '';
+  let dateLabel = fmtDate(t.date);
+  if(d<0){ dateClass='due-late'; dateLabel = `En retard — ${fmtDate(t.date)}`; }
+  else if(d===0){ dateClass='due-today'; dateLabel = "Aujourd’hui"; }
+  const client = t.clientId ? State.clients.find(c=>c.id===t.clientId) : null;
+  return `<div class="task ${tag==='late'?'overdue':''}">
+    <button class="check" onclick="App.completeTask('${t.id}')" aria-label="Marquer comme fait">${ICONS.check}</button>
+    <div class="task-body">
+      <p class="task-text">${esc(t.text)}</p>
+      <div class="task-meta">
+        <span class="task-date ${dateClass}">${dateLabel}</span>
+        ${client?`<span class="task-client" onclick="App.openDetail('client','${client.id}')">${esc(client.name)}</span>`:''}
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ---------- MAP ---------- */
+function renderMapTab(){
+  return `<div class="mapwrap">
+    <div class="map-search">
+      <div class="searchwrap">${ICONS.search}
+        <input class="search" id="mapSearchInput" placeholder="Client ou adresse (ex. 37 1st Avenue)…" value="${esc(State.mapSearch)}"
+          oninput="App.onMapSearchInput(this.value)"
+          onkeydown="if(event.key==='Enter'){ App.submitMapSearch(this.value); }">
+      </div>
+      <div class="map-results" id="mapResults" style="display:none;"></div>
+    </div>
+    <button class="locate-btn" onclick="App.locateMe()" aria-label="Ma position">${ICONS.locate}</button>
+    <button class="fab" style="bottom:96px;" onclick="App.startAddClientFromMap()">+</button>
+    <div id="mapview"></div>
+  </div>`;
+}
+
+function mapResultsHtml(query){
+  const q = query.trim().toLowerCase();
+  if(!q) return '';
+  const matches = State.clients.filter(c=> c.name.toLowerCase().includes(q));
+  if(matches.length){
+    return matches.map(c=>`
+      <div class="map-result-item" onclick="App.flyToClient('${c.id}')">${esc(c.name)} <span style="color:var(--text-faint);font-family:var(--font-mono);font-size:11px;">— ${esc(c.address||'')}</span></div>
+    `).join('');
+  }
+  return `<div class="map-result-item" onclick="App.submitMapSearch(document.getElementById('mapSearchInput').value)">Chercher « ${esc(query)} » comme adresse ↵</div>`;
+}
+
+let mapTempMarker = null;
+
+function statusColor(status){
+  return {prospect:'#C89B3C', actif:'#5B7A4E', relance:'#B97A3D', dormant:'#6E6357'}[status];
+}
+
+async function geocodeQuery(query){
+  const res = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(query));
+  const data = await res.json();
+  return (data && data.length) ? data[0] : null;
+}
+
+function initMap(){
+  const container = document.getElementById('mapview');
+  if(!container) return;
+  if(mapInstance){ mapInstance.remove(); mapInstance=null; }
+  mapTempMarker = null;
+  const center = State.clients.length ? [State.clients[0].lat, State.clients[0].lng] : [48.8566, 2.3522];
+  mapInstance = L.map('mapview', {zoomControl:false}).setView(center, State.clients.length?12:11);
+  L.control.zoom({position:'bottomleft'}).addTo(mapInstance);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution:'&copy; OpenStreetMap',
+    maxZoom:19
+  }).addTo(mapInstance);
+
+  State.clients.forEach(c=>{
+    if(c.lat==null||c.lng==null) return;
+    const status = clientStatus(c);
+    const color = statusColor(status);
+    const marker = L.circleMarker([c.lat,c.lng], {
+      radius:9, color:'#151009', weight:2, fillColor:color, fillOpacity:1
+    }).addTo(mapInstance);
+    const popupHtml = `<div class="popup-name" onclick="App.openDetail('client','${c.id}')">${esc(c.name)}</div>
+      <div class="popup-sub">${esc(c.address||'')}</div>
+      <div class="popup-sub">${STATUS_LABEL[status]}</div>`;
+    marker.bindPopup(popupHtml);
+  });
+
+  mapInstance.on('click', e=>{
+    placeTempAddMarker(e.latlng.lat, e.latlng.lng, '');
+  });
+
+  startLiveLocation();
+
+  setTimeout(()=>{ if(mapInstance) mapInstance.invalidateSize(); }, 60);
+}
+
+let mapPendingLocation = null;
+let myLocationMarker = null;
+let myLocationWatchId = null;
+
+function startLiveLocation(){
+  if(!navigator.geolocation) return;
+  stopLiveLocation();
+  myLocationWatchId = navigator.geolocation.watchPosition(
+    pos=>{
+      if(!mapInstance) return;
+      const {latitude, longitude} = pos.coords;
+      if(myLocationMarker){
+        myLocationMarker.setLatLng([latitude, longitude]);
+      } else {
+        const icon = L.divIcon({
+          className:'my-location-icon',
+          html:`<div class="my-location-dot"><div class="my-location-pulse"></div></div>`,
+          iconSize:[18,18], iconAnchor:[9,9]
+        });
+        myLocationMarker = L.marker([latitude, longitude], {icon, zIndexOffset:500, interactive:false}).addTo(mapInstance);
+      }
+    },
+    err=>{ /* silent: permission denied or unavailable, dot just won't show */ },
+    {enableHighAccuracy:true, maximumAge:8000, timeout:10000}
+  );
+}
+function stopLiveLocation(){
+  if(myLocationWatchId!=null && navigator.geolocation){
+    navigator.geolocation.clearWatch(myLocationWatchId);
+    myLocationWatchId = null;
+  }
+  myLocationMarker = null;
+}
+
+function placeTempAddMarker(lat, lng, address){
+  if(!mapInstance) return;
+  if(mapTempMarker){ mapInstance.removeLayer(mapTempMarker); mapTempMarker=null; }
+  mapPendingLocation = {lat, lng, address};
+  const icon = L.divIcon({
+    className:'temp-add-icon',
+    html: `<div class="temp-pin-wrap">
+             <div class="temp-pin-dot"></div>
+             <div class="temp-pin-plus" onclick="App.addClientAtPoint(${lat},${lng})">+</div>
+           </div>`,
+    iconSize:[32,32], iconAnchor:[13,26]
+  });
+  mapTempMarker = L.marker([lat,lng], {icon}).addTo(mapInstance);
+  if(address){ mapTempMarker.bindPopup(esc(address)); mapTempMarker.on('add', ()=> mapTempMarker.openPopup()); }
+}
+
+/* ---------- CRM ---------- */
+function renderCRM(){
+  let body = `<div class="topbar">
+    <div class="eyebrow"><span class="num">N°03</span> — CARNET</div>
+    <h1 class="page-title">Clients & ventes</h1>
+  </div>`;
+  body += `<div class="section" style="padding-top:0;">
+    <div class="subtabs">
+      <button class="subtab ${State.crmSub==='clients'?'active':''}" onclick="App.setCrmSub('clients')">Clients</button>
+      <button class="subtab ${State.crmSub==='ventes'?'active':''}" onclick="App.setCrmSub('ventes')">Ventes</button>
+    </div>`;
+
+  if(State.crmSub==='clients') body += renderClientsList();
+  else body += renderVentesList();
+
+  body += '</div>';
+  return body;
+}
+
+function clientResultsHtml(){
+  const q = State.clientSearch.trim().toLowerCase();
+  let list = [...State.clients].sort((a,b)=>a.name.localeCompare(b.name,'fr'));
+  if(q) list = list.filter(c=>c.name.toLowerCase().includes(q));
+
+  if(!list.length){
+    return `<div class="empty"><div class="tag">${State.clients.length? 'Aucun résultat':'Pas encore de client'}</div>
+      <p>${State.clients.length? 'Essaie un autre nom.' : 'Ajoute ton premier établissement pour démarrer ton carnet.'}</p>
+      ${State.clients.length? '' : '<button class="btn primary" style="display:inline-flex;" onclick="App.go(\'addClient\')">Ajouter un client</button>'}
+    </div>`;
+  }
+  let html = list.map(c=>{
+    const last = clientLastOrderDate(c.id);
+    const status = clientStatus(c);
+    return `<button class="clientrow" onclick="App.openDetail('client','${c.id}')">
+      <div class="initial">${initials(c.name)}</div>
+      <div class="info">
+        <div class="cname">${esc(c.name)}</div>
+        <div class="clast">${last? 'Dernière commande '+fmtDate(last) : 'Aucune commande'}</div>
+      </div>
+      <span class="vtag st-${status}"><span class="dot"></span>${STATUS_LABEL[status]}</span>
+    </button>`;
+  }).join('');
+  html += `<div style="padding-top:16px;"><button class="btn ghost" onclick="App.go('addClient')">${ICONS.plus} Ajouter un client</button></div>`;
+  return html;
+}
+
+function renderClientsList(){
+  return `<div class="searchwrap">${ICONS.search}
+    <input class="search" id="clientSearchInput" placeholder="Chercher un client…" value="${esc(State.clientSearch)}" oninput="App.onClientSearchInput(this.value)">
+  </div>
+  <div id="clientResultsBody">${clientResultsHtml()}</div>`;
+}
+
+function productResultsHtml(){
+  const q = State.productSearch.trim().toLowerCase();
+  let list = [...State.products];
+  if(q) list = list.filter(p=>p.name.toLowerCase().includes(q));
+  list.sort((a,b)=> productQty(b.id)-productQty(a.id));
+
+  if(!list.length){
+    return `<div class="empty"><div class="tag">${State.products.length? 'Aucun résultat':'Pas encore de vin enregistré'}</div>
+      <p>${State.products.length? 'Essaie un autre nom.' : 'Les vins apparaissent ici dès qu’une commande est enregistrée.'}</p>
+      <button class="btn primary" style="display:inline-flex;" onclick="App.go('addProduct')">Ajouter un vin</button>
+    </div>`;
+  }
+  let html = list.map((p,i)=>{
+    const qty = productQty(p.id);
+    const total = productTotal(p.id);
+    return `<button class="prow" onclick="App.openDetail('product','${p.id}')">
+      <span class="rank">${String(i+1).padStart(2,'0')}</span>
+      <div style="flex:1;min-width:0;">
+        <div class="pname">${esc(p.name)}</div>
+        <div class="pmeta">${esc(p.cepage||'—')}</div>
+      </div>
+      <div class="pval"><div class="amt">${fmtMoney(total)}</div><div class="qty">${qty} bouteille${qty>1?'s':''}</div></div>
+    </button>`;
+  }).join('');
+  html += `<div style="padding-top:16px;"><button class="btn ghost" onclick="App.go('addProduct')">${ICONS.plus} Ajouter un vin</button></div>`;
+  return html;
+}
+
+function renderVentesList(){
+  return `<div class="searchwrap">${ICONS.search}
+    <input class="search" id="productSearchInput" placeholder="Chercher un vin…" value="${esc(State.productSearch)}" oninput="App.onProductSearchInput(this.value)">
+  </div>
+  <div id="productResultsBody">${productResultsHtml()}</div>`;
+}
+
+/* ===================== DETAIL OVERLAYS ===================== */
+function renderDetail(d){
+  if(d.type==='client') return clientDetail(d.id);
+  if(d.type==='product') return productDetail(d.id);
+  if(d.type==='profile') return profileDetail();
+  if(d.type==='addClient' || d.type==='editClient') return clientForm(d.id||null, d.presetLat, d.presetLng, d.presetAddress);
+  if(d.type==='addOrder') return orderForm(d.clientId);
+  if(d.type==='addProduct') return productForm(null);
+  if(d.type==='editProduct') return productForm(d.id);
+  if(d.type==='addTask') return taskForm();
+  return '';
+}
+
+function overlayShell(title, innerHtml, extra){
+  return `<div class="overlay">
+    <div class="detail-top">
+      <button class="backbtn" onclick="App.back()">${ICONS.back}</button>
+      <div class="title">${esc(title)}</div>
+      ${extra||''}
+    </div>
+    <div class="content">${innerHtml}</div>
+  </div>`;
+}
+
+function clientDetail(id){
+  const c = State.clients.find(x=>x.id===id);
+  if(!c) return overlayShell('Client introuvable', `<div class="empty">Ce client a été supprimé.</div>`);
+  const status = clientStatus(c);
+  const orders = clientOrders(c.id);
+  const total = clientTotal(c.id);
+  const tasks = clientTasks(c.id);
+
+  let html = `<div class="hero">
+    <div class="big-initial">${initials(c.name)}</div>
+    <h1>${esc(c.name)}</h1>
+    <span class="vtag st-${status}"><span class="dot"></span>${STATUS_LABEL[status]}</span>
+  </div>`;
+
+  if(c.lat!=null){
+    html += `<div class="field-row linky" onclick="App.flyToClient('${c.id}')">${ICONS.pin}
+      <div class="fval"><span class="flabel">Emplacement</span>${esc(c.address||'Voir sur la carte')}</div>${ICONS.chev}</div>`;
+  }
+  if(c.contactName || c.contactPhone){
+    html += `<div class="field-row">${ICONS.user}
+      <div class="fval"><span class="flabel">Contact</span>${esc(c.contactName||'—')}${c.contactPhone? ' · '+esc(c.contactPhone):''}</div></div>`;
+  }
+
+  html += `<div class="block"><h3>Prochaine tâche</h3>`;
+  if(tasks.length){
+    tasks.forEach(t=>{
+      html += `<div class="taskbox" style="margin-bottom:8px;">
+        <div class="lbl">${fmtDate(t.date)}</div>
+        <div>${esc(t.text)}</div>
+      </div>`;
+    });
+  } else {
+    html += `<div class="empty" style="padding:18px;"><p style="margin:0;">Aucune tâche liée à ce client.</p></div>`;
+  }
+  html += `<button class="btn ghost" style="margin-top:4px;" onclick="App.go('addTask','${c.id}')">${ICONS.plus} Ajouter une tâche</button>
+  </div>`;
+
+  html += `<div class="block" style="padding-top:0;">
+    <h3>Commandes ${orders.length? '· '+fmtMoney(total) : ''}</h3>
+    ${orders.length? orders.map(o=>{
+      const p = State.products.find(pp=>pp.id===o.productId);
+      return `<div class="order-item">
+        <div><div class="oname">${esc(p? p.name : 'Vin supprimé')}</div><div class="osub">${o.quantity} × ${fmtMoney(o.unitPrice)} · ${fmtDate(o.date)}</div></div>
+        <div class="oval">${fmtMoney(o.quantity*o.unitPrice)}</div>
+      </div>`;
+    }).join('') : `<div class="empty" style="padding:18px;"><p style="margin:0;">Pas encore de commande.</p></div>`}
+    <button class="btn ghost" style="margin-top:12px;" onclick="App.go('addOrder','${c.id}')">${ICONS.plus} Ajouter une commande</button>
+  </div>`;
+
+  html += `<div class="block" style="padding-top:0;">
+    <h3>Notes</h3>
+    <div class="notes-box" id="notesbox" contenteditable="true" onblur="App.saveNotes('${c.id}', this.innerText)">${esc(c.notes||'')}</div>
+    <p class="hint">Style, préférences, personnalité de l’équipe… tout ce qui t’aide avant d’y retourner.</p>
+  </div>`;
+
+  html += `<div class="btnrow">
+    <button class="btn ghost" onclick="App.openDetail('editClient','${c.id}')">Modifier</button>
+    <button class="btn danger" onclick="App.deleteClient('${c.id}')">Supprimer</button>
+  </div>`;
+
+  return overlayShell(c.name, html);
+}
+
+function productDetail(id){
+  const p = State.products.find(x=>x.id===id);
+  if(!p) return overlayShell('Vin introuvable', `<div class="empty">Ce vin a été supprimé.</div>`);
+  const orders = productOrders(p.id);
+  const total = productTotal(p.id);
+  const qty = productQty(p.id);
+
+  let html = `<div class="hero">
+    <h1>${esc(p.name)}</h1>
+    <div class="sub">${esc(p.cepage||'Cépage non renseigné')}</div>
+  </div>`;
+
+  html += `<div class="section" style="padding-top:6px;">
+    <div class="stats-row">
+      <div class="stat"><div class="v">${fmtMoney(total)}</div><div class="l">Ventes totales</div></div>
+      <div class="stat"><div class="v">${qty}</div><div class="l">Bouteilles vendues</div></div>
+    </div>
+  </div>`;
+
+  html += `<div class="field-row">${ICONS.price}
+    <div class="fval"><span class="flabel">Prix unitaire</span>${p.unitPrice? fmtMoney(p.unitPrice)+' / bouteille' : 'Non renseigné'}</div></div>`;
+  if(p.caseSize || p.casePrice){
+    html += `<div class="field-row">${ICONS.box}
+      <div class="fval"><span class="flabel">Vente par caisse</span>${p.caseSize? 'Caisse de '+p.caseSize+' bouteilles':'Caisse'}${p.casePrice? ' — '+fmtMoney(p.casePrice):''}</div></div>`;
+  }
+
+  if(p.marketing){
+    html += `<div class="block" style="padding-top:0;"><h3>Argument marketing</h3><div class="notes-box">${esc(p.marketing)}</div></div>`;
+  }
+
+  html += `<div class="block" style="padding-top:0;"><h3>Historique des commandes</h3>
+    ${orders.length? orders.map(o=>{
+      const c = State.clients.find(cc=>cc.id===o.clientId);
+      return `<div class="order-item">
+        <div><div class="oname">${c? esc(c.name):'Client supprimé'}</div><div class="osub">${o.quantity} × ${fmtMoney(o.unitPrice)} · ${fmtDate(o.date)}</div></div>
+        <div class="oval">${fmtMoney(o.quantity*o.unitPrice)}</div>
+      </div>`;
+    }).join('') : `<div class="empty" style="padding:18px;"><p style="margin:0;">Pas encore vendu.</p></div>`}
+  </div>`;
+
+  html += `<div class="btnrow">
+    <button class="btn ghost" onclick="App.openDetail('editProduct','${p.id}')">Modifier</button>
+    <button class="btn danger" onclick="App.deleteProduct('${p.id}')">Supprimer</button>
+  </div>`;
+
+  return overlayShell(p.name, html);
+}
+
+function profileDetail(){
+  const totalCA = State.orders.reduce((s,o)=>s+o.quantity*o.unitPrice,0);
+  const ca30 = State.orders.filter(o=>daysDiff(o.date) >= -30).reduce((s,o)=>s+o.quantity*o.unitPrice,0);
+
+  let bestProduct = null, bestProductVal = -1;
+  State.products.forEach(p=>{ const t = productTotal(p.id); if(t>bestProductVal){bestProductVal=t; bestProduct=p;} });
+  let bestClient = null, bestClientVal = -1;
+  State.clients.forEach(c=>{ const t = clientTotal(c.id); if(t>bestClientVal){bestClientVal=t; bestClient=c;} });
+
+  let html = `<div class="hero">
+    <div class="big-initial">${initials(State.profile.name||'Vendeur')}</div>
+  </div>`;
+
+  html += `<div class="form" style="padding-top:0;">
+    <div class="formgroup"><label>Ton nom</label><input type="text" value="${esc(State.profile.name)}" onchange="App.updateProfile('name', this.value)" placeholder="Ex. Camille Dubreuil"></div>
+    <div class="formgroup"><label>Date de lancement</label><input type="date" value="${esc(State.profile.startDate)}" onchange="App.updateProfile('startDate', this.value)"></div>
+  </div>`;
+
+  html += `<div class="section" style="padding-top:0;">
+    <div class="stats-row">
+      <div class="stat"><div class="v">${fmtMoney(ca30)}</div><div class="l">CA — 30 derniers jours</div></div>
+      <div class="stat"><div class="v">${fmtMoney(totalCA)}</div><div class="l">CA total</div></div>
+      <div class="stat"><div class="v">${bestProduct? esc(bestProduct.name) : '—'}</div><div class="l">Meilleur vin</div></div>
+      <div class="stat"><div class="v">${bestClient? esc(bestClient.name) : '—'}</div><div class="l">Meilleur client</div></div>
+    </div>
+  </div>`;
+
+  return overlayShell('Ton profil', html);
+}
+
+/* ---------- forms ---------- */
+function clientForm(id, presetLat, presetLng, presetAddress){
+  const editing = !!id;
+  const c = editing ? State.clients.find(x=>x.id===id) : {name:'',address:presetAddress||'',contactName:'',contactPhone:'',notes:'',lat:presetLat, lng:presetLng};
+  const lat = c.lat != null ? c.lat : (presetLat!=null?presetLat:48.8566);
+  const lng = c.lng != null ? c.lng : (presetLng!=null?presetLng:2.3522);
+
+  let html = `<div class="form">
+    <div class="formgroup"><label>Nom de l’établissement</label><input type="text" id="f_name" value="${esc(c.name)}" placeholder="Ex. Bistrot des Vignes"></div>
+    <div class="formgroup"><label>Adresse</label>
+      <input type="text" id="f_address" value="${esc(c.address)}" placeholder="12 rue des Caves, Paris" oninput="App.debounceGeocode(this.value)">
+      <p class="hint" id="geostatus" style="min-height:14px;"></p>
+    </div>
+    <div class="formgroup">
+      <label>Emplacement sur la carte</label>
+      <div class="minimap" id="minimap"></div>
+      <p class="hint">Déplace le repère jusqu’au bon endroit.</p>
+    </div>
+    <div class="grid2">
+      <div class="formgroup"><label>Contact — prénom</label><input type="text" id="f_contact" value="${esc(c.contactName)}" placeholder="Marie"></div>
+      <div class="formgroup"><label>Téléphone</label><input type="tel" id="f_phone" value="${esc(c.contactPhone)}" placeholder="06 12 34 56 78"></div>
+    </div>
+    <div class="formgroup"><label>Notes</label><textarea id="f_notes" placeholder="Style de carte, ambiance, préférences…">${esc(c.notes)}</textarea></div>
+  </div>
+  <div class="btnrow">
+    <button class="btn primary" onclick="App.saveClient(${editing? `'${id}'`:'null'})">Enregistrer</button>
+  </div>`;
+  return overlayShell(editing? 'Modifier le client' : 'Nouveau client', html);
+}
+
+function orderForm(clientId){
+  const products = State.products;
+  let html = `<div class="form">
+    <div class="formgroup"><label>Vin</label>
+      <select id="o_product" onchange="App.fillOrderPrice(this.value)">
+        ${products.length? products.map(p=>`<option value="${p.id}" data-price="${p.unitPrice||''}">${esc(p.name)}</option>`).join('') : '<option value="">— aucun vin —</option>'}
+        <option value="__new">+ Nouveau vin…</option>
+      </select>
+    </div>
+    <div class="grid2">
+      <div class="formgroup"><label>Quantité (bouteilles)</label><input type="number" id="o_qty" min="1" value="6"></div>
+      <div class="formgroup"><label>Prix unitaire</label><input type="number" id="o_price" min="0" step="0.5" placeholder="12.5"></div>
+    </div>
+    <div class="formgroup"><label>Date</label><input type="date" id="o_date" value="${todayStr()}"></div>
+  </div>
+  <div class="btnrow"><button class="btn primary" onclick="App.saveOrder('${clientId}')">Enregistrer la commande</button></div>`;
+  return overlayShell('Nouvelle commande', html);
+}
+
+function productForm(id){
+  const editing = !!id;
+  const p = editing ? State.products.find(x=>x.id===id) : {name:'',cepage:'',unitPrice:'',caseSize:'',casePrice:'',marketing:''};
+  let html = `<div class="form">
+    <div class="formgroup"><label>Nom du vin</label><input type="text" id="p_name" value="${esc(p.name)}" placeholder="Ex. Chinon Les Grézeaux 2021"></div>
+    <div class="formgroup"><label>Cépage</label><input type="text" id="p_cepage" value="${esc(p.cepage)}" placeholder="Cabernet Franc"></div>
+    <div class="formgroup"><label>Prix unitaire (bouteille)</label><input type="number" id="p_price" min="0" step="0.1" value="${p.unitPrice||''}" placeholder="12.5"></div>
+    <div class="formgroup"><label>Argument marketing</label><textarea id="p_marketing" placeholder="Ce qui donne envie de le commander">${esc(p.marketing)}</textarea></div>
+    <div class="formgroup">
+      <label>Vente par caisse ?</label>
+      <div class="grid2">
+        <input type="number" id="p_casesize" min="0" step="1" value="${p.caseSize||''}" placeholder="Bouteilles / caisse">
+        <input type="number" id="p_caseprice" min="0" step="0.5" value="${p.casePrice||''}" placeholder="Prix de la caisse">
+      </div>
+      <p class="hint">Laisse vide si ce vin ne se vend qu’à la bouteille.</p>
+    </div>
+  </div>
+  <div class="btnrow"><button class="btn primary" onclick="App.saveProduct(${editing?`'${id}'`:'null'})">Enregistrer</button></div>`;
+  return overlayShell(editing?'Modifier le vin':'Nouveau vin', html);
+}
+
+function taskForm(){
+  const preClient = (State.detail && State.detail.clientId) || '';
+  let html = `<div class="form">
+    <div class="formgroup"><label>À faire</label><textarea id="t_text" placeholder="Ex. Relancer pour le devis rouge"></textarea></div>
+    <div class="formgroup"><label>Date</label><input type="date" id="t_date" value="${todayStr()}"></div>
+    <div class="formgroup"><label>Client concerné (optionnel)</label>
+      <select id="t_client">
+        <option value="">— aucun —</option>
+        ${State.clients.map(c=>`<option value="${c.id}" ${c.id===preClient?'selected':''}>${esc(c.name)}</option>`).join('')}
+      </select>
+    </div>
+  </div>
+  <div class="btnrow"><button class="btn primary" onclick="App.saveTask()">Ajouter au planning</button></div>`;
+  return overlayShell('Nouveau rappel', html);
+}
+
+/* ===================== MINI MAP (client form) ===================== */
+function initMiniMap(detail){
+  const container = document.getElementById('minimap');
+  if(!container) return;
+  if(miniMapInstance){ miniMapInstance.remove(); miniMapInstance=null; }
+  const c = detail.id ? State.clients.find(x=>x.id===detail.id) : null;
+  const lat = (c&&c.lat!=null)? c.lat : (detail.presetLat!=null? detail.presetLat : 48.8566);
+  const lng = (c&&c.lng!=null)? c.lng : (detail.presetLng!=null? detail.presetLng : 2.3522);
+  miniMapInstance = L.map('minimap', {zoomControl:false}).setView([lat,lng], 14);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'&copy; OpenStreetMap'}).addTo(miniMapInstance);
+  miniMapPin = L.marker([lat,lng], {draggable:true}).addTo(miniMapInstance);
+  miniMapInstance.on('click', e=>{ miniMapPin.setLatLng(e.latlng); });
+  setTimeout(()=>{ if(miniMapInstance) miniMapInstance.invalidateSize(); }, 80);
+}
+
+let geocodeTimer = null;
+function debounceGeocode(value){
+  clearTimeout(geocodeTimer);
+  const statusEl = document.getElementById('geostatus');
+  if(!value || value.trim().length<5){ if(statusEl) statusEl.textContent=''; return; }
+  if(statusEl) statusEl.textContent = 'Recherche de l’adresse…';
+  geocodeTimer = setTimeout(()=>performAddressGeocode(value), 900);
+}
+async function performAddressGeocode(value){
+  const statusEl = document.getElementById('geostatus');
+  try{
+    const found = await geocodeQuery(value);
+    if(found && miniMapInstance && miniMapPin){
+      const lat = parseFloat(found.lat), lon = parseFloat(found.lon);
+      miniMapPin.setLatLng([lat,lon]);
+      miniMapInstance.setView([lat,lon], 15);
+      if(statusEl) statusEl.textContent = '📍 Repère placé — tu peux l’ajuster à la main.';
+    } else if(statusEl){
+      statusEl.textContent = 'Adresse introuvable — place le repère toi-même sur la carte.';
+    }
+  }catch(e){
+    if(statusEl) statusEl.textContent = 'Recherche indisponible — place le repère toi-même.';
+  }
+}
+
+/* ===================== ACTIONS ===================== */
+const App = {
+  setTab(t){ if(State.tab==='map' && t!=='map'){ stopLiveLocation(); } State.tab=t; State.detail=null; render(); },
+  setCrmSub(s){ State.crmSub=s; render(); },
+  debounceGeocode(v){ debounceGeocode(v); },
+
+  fillOrderPrice(productId){
+    const sel = document.getElementById('o_product');
+    const priceField = document.getElementById('o_price');
+    if(!sel || !priceField) return;
+    const opt = sel.querySelector(`option[value="${productId}"]`);
+    const price = opt ? opt.getAttribute('data-price') : '';
+    if(price && !priceField.value){ priceField.value = price; }
+  },
+
+  onClientSearchInput(v){
+    State.clientSearch = v;
+    const el = document.getElementById('clientResultsBody');
+    if(el) el.innerHTML = clientResultsHtml();
+  },
+  onProductSearchInput(v){
+    State.productSearch = v;
+    const el = document.getElementById('productResultsBody');
+    if(el) el.innerHTML = productResultsHtml();
+  },
+
+  onMapSearchInput(v){
+    State.mapSearch = v;
+    const resultsEl = document.getElementById('mapResults');
+    if(!resultsEl) return;
+    if(!v.trim()){ resultsEl.style.display='none'; resultsEl.innerHTML=''; return; }
+    resultsEl.style.display='block';
+    resultsEl.innerHTML = mapResultsHtml(v);
+  },
+
+  async submitMapSearch(query){
+    query = (query||'').trim();
+    if(!query) return;
+    const resultsEl = document.getElementById('mapResults');
+    if(resultsEl){ resultsEl.style.display='none'; }
+    const match = State.clients.find(c=> c.name.toLowerCase().includes(query.toLowerCase()) && c.lat!=null);
+    if(match){ App.flyToClient(match.id); return; }
+    if(!mapInstance) return;
+    showToast('Recherche de l’adresse…');
+    try{
+      const found = await geocodeQuery(query);
+      if(found){
+        const lat = parseFloat(found.lat), lon = parseFloat(found.lon);
+        placeTempAddMarker(lat, lon, found.display_name);
+        mapInstance.setView([lat,lon], 16);
+      } else {
+        showToast('Adresse introuvable.');
+      }
+    }catch(e){
+      showToast('Recherche indisponible pour le moment.');
+    }
+  },
+
+  openDetail(type,id){ State.detail={type,id}; render(); },
+  go(type,clientId){ State.detail={type, clientId}; render(); },
+  back(){ State.detail=null; render(); },
+
+  startAddClientFromMap(){
+    const center = mapInstance ? mapInstance.getCenter() : {lat:48.8566,lng:2.3522};
+    State.detail = {type:'addClient', presetLat:center.lat, presetLng:center.lng};
+    render();
+  },
+
+  addClientAtPoint(lat,lng){
+    const p = mapPendingLocation;
+    const address = (p && Math.abs(p.lat-lat)<0.0002 && Math.abs(p.lng-lng)<0.0002) ? p.address : '';
+    State.detail = {type:'addClient', presetLat:lat, presetLng:lng, presetAddress:address};
+    render();
+  },
+
+  flyToClient(id){
+    const c = State.clients.find(x=>x.id===id);
+    if(!c) return;
+    State.detail=null; State.tab='map'; State.mapSearch='';
+    render();
+    setTimeout(()=>{
+      if(mapInstance && c.lat!=null){
+        mapInstance.setView([c.lat,c.lng], 15);
+        mapInstance.eachLayer(l=>{ if(l instanceof L.CircleMarker){
+          const ll=l.getLatLng(); if(Math.abs(ll.lat-c.lat)<0.0001 && Math.abs(ll.lng-c.lng)<0.0001) l.openPopup();
+        }});
+      }
+    }, 120);
+  },
+
+  locateMe(){
+    if(!navigator.geolocation){ showToast('Géolocalisation indisponible.'); return; }
+    if(myLocationMarker && mapInstance){
+      mapInstance.setView(myLocationMarker.getLatLng(), 15);
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(pos=>{
+      if(mapInstance){
+        const {latitude,longitude} = pos.coords;
+        mapInstance.setView([latitude,longitude], 15);
+      }
+    }, ()=> showToast('Position indisponible — vérifie que la localisation est autorisée.'));
+  },
+
+  completeTask(id){
+    const t = State.tasks.find(x=>x.id===id);
+    if(t){ t.done=true; save('tasks'); render(); showToast('Tâche marquée comme faite.'); }
+  },
+
+  saveNotes(clientId, text){
+    const c = State.clients.find(x=>x.id===clientId);
+    if(c){ c.notes = text; save('clients'); }
+  },
+
+  updateProfile(field,val){ State.profile[field]=val; save('profile'); render(); },
+
+  saveClient(id){
+    const name = document.getElementById('f_name').value.trim();
+    if(!name){ showToast('Le nom est obligatoire.'); return; }
+    const address = document.getElementById('f_address').value.trim();
+    const contactName = document.getElementById('f_contact').value.trim();
+    const contactPhone = document.getElementById('f_phone').value.trim();
+    const notes = document.getElementById('f_notes').value;
+    let lat=null,lng=null;
+    if(miniMapPin){ const ll=miniMapPin.getLatLng(); lat=ll.lat; lng=ll.lng; }
+
+    if(id){
+      const c = State.clients.find(x=>x.id===id);
+      Object.assign(c, {name,address,contactName,contactPhone,notes});
+      if(lat!=null){ c.lat=lat; c.lng=lng; }
+    } else {
+      State.clients.push({id:uid(), name, address, contactName, contactPhone, notes, lat, lng});
+    }
+    save('clients');
+    mapPendingLocation = null;
+    if(mapTempMarker && mapInstance){ mapInstance.removeLayer(mapTempMarker); mapTempMarker=null; }
+    showToast('Client enregistré.');
+    const newId = id || State.clients[State.clients.length-1].id;
+    State.detail = {type:'client', id:newId};
+    render();
+  },
+
+  deleteClient(id){
+    if(!confirm('Supprimer ce client et son historique de tâches liées ?')) return;
+    State.clients = State.clients.filter(c=>c.id!==id);
+    State.tasks = State.tasks.filter(t=>t.clientId!==id);
+    save('clients'); save('tasks');
+    State.detail=null; State.tab='crm';
+    render();
+    showToast('Client supprimé.');
+  },
+
+  saveOrder(clientId){
+    let productId = document.getElementById('o_product').value;
+    const qty = parseFloat(document.getElementById('o_qty').value)||0;
+    const price = parseFloat(document.getElementById('o_price').value)||0;
+    const date = document.getElementById('o_date').value || todayStr();
+    if(productId==='__new'){
+      const name = prompt('Nom du nouveau vin ?');
+      if(!name){ return; }
+      const np = {id:uid(), name, cepage:'', marketing:''};
+      State.products.push(np); save('products');
+      productId = np.id;
+    }
+    if(!productId){ showToast('Ajoute d’abord un vin.'); return; }
+    if(qty<=0){ showToast('Quantité invalide.'); return; }
+    State.orders.push({id:uid(), clientId, productId, quantity:qty, unitPrice:price, date});
+    save('orders');
+    showToast('Commande enregistrée.');
+    State.detail = {type:'client', id:clientId};
+    render();
+  },
+
+  saveProduct(id){
+    const name = document.getElementById('p_name').value.trim();
+    if(!name){ showToast('Le nom est obligatoire.'); return; }
+    const cepage = document.getElementById('p_cepage').value.trim();
+    const marketing = document.getElementById('p_marketing').value.trim();
+    const unitPrice = parseFloat(document.getElementById('p_price').value)||0;
+    const caseSize = parseFloat(document.getElementById('p_casesize').value)||0;
+    const casePrice = parseFloat(document.getElementById('p_caseprice').value)||0;
+    if(id){
+      const p = State.products.find(x=>x.id===id);
+      Object.assign(p, {name,cepage,marketing,unitPrice,caseSize,casePrice});
+      save('products');
+      showToast('Vin mis à jour.');
+      State.detail = {type:'product', id};
+    } else {
+      const np = {id:uid(), name, cepage, marketing, unitPrice, caseSize, casePrice};
+      State.products.push(np);
+      save('products');
+      showToast('Vin ajouté.');
+      State.detail = {type:'product', id:np.id};
+    }
+    render();
+  },
+
+  deleteProduct(id){
+    if(!confirm('Supprimer ce vin ? Son historique de commandes restera visible sur les fiches clients concernées.')) return;
+    State.products = State.products.filter(p=>p.id!==id);
+    save('products');
+    State.detail=null; State.tab='crm'; State.crmSub='ventes';
+    render();
+    showToast('Vin supprimé.');
+  },
+
+  saveTask(){
+    const text = document.getElementById('t_text').value.trim();
+    if(!text){ showToast('Décris la tâche.'); return; }
+    const date = document.getElementById('t_date').value || todayStr();
+    const clientId = document.getElementById('t_client').value || null;
+    State.tasks.push({id:uid(), text, date, clientId, done:false});
+    save('tasks');
+    showToast('Rappel ajouté.');
+    if(clientId){ State.detail={type:'client', id:clientId}; }
+    else { State.detail=null; State.tab='today'; }
+    render();
+  }
+};
+window.App = App;
+
+/* ===================== INIT ===================== */
+function showFatalError(err){
+  console.error('Fatal init error', err);
+  const el = document.getElementById('content');
+  if(el){
+    el.innerHTML = `<div style="padding:40px 24px;text-align:center;">
+      <div style="font-family:'Fraunces',serif;font-size:22px;color:#C89B3C;margin-bottom:10px;">Cave n'a pas pu démarrer</div>
+      <p style="color:#B0A08C;font-size:14px;line-height:1.6;margin-bottom:18px;">
+        Ça arrive quand le fichier s'ouvre en aperçu (Mail, Fichiers, Messages) au lieu d'un vrai navigateur.<br><br>
+        Ouvre-le avec <b>Safari</b> (iPhone) ou <b>Chrome</b> (Android) via le bouton Partager → "Ouvrir dans…".
+      </p>
+      <button onclick="location.reload()" style="background:#C89B3C;color:#151009;border:none;padding:12px 22px;border-radius:10px;font-weight:600;cursor:pointer;">Réessayer</button>
+    </div>`;
+  }
+}
+window.addEventListener('error', function(e){
+  if(!State.loaded) showFatalError(e.error||e.message);
+});
+try{
+  loadAll().then(render).catch(showFatalError);
+}catch(e){ showFatalError(e); }
+
+})();
+</script>
+</body>
+</html>
