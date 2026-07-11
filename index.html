@@ -57,6 +57,7 @@ input,select,textarea{font-family:inherit;}
 
 /* ---------- layout ---------- */
 #content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:96px;}
+#detailLayer{position:absolute;inset:0;z-index:30;}
 .screen{animation:fade .22s ease;}
 @keyframes fade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
 @media (prefers-reduced-motion: reduce){.screen{animation:none;}}
@@ -341,6 +342,7 @@ h1.page-title{font-family:var(--font-display);font-weight:800;font-size:26px;mar
   <div id="content"><div class="loading-screen"><div class="mark">Cave</div><div>Chargement du carnet…</div>
     <div style="max-width:260px;font-size:12px;line-height:1.6;margin-top:14px;opacity:.75;">Ça reste bloqué ? Ouvre ce fichier avec Safari ou Chrome (pas un aperçu Mail / Fichiers).</div>
   </div></div>
+  <div id="detailLayer" style="display:none;"></div>
 </div>
 
 <script>
@@ -487,13 +489,8 @@ const ICONS = {
 /* ===================== RENDER ROOT ===================== */
 function render(){
   const el = document.getElementById('content');
+  const detailEl = document.getElementById('detailLayer');
   if(!State.loaded){ return; }
-
-  if(mapInstance && (State.tab !== 'map' || State.detail)){
-    stopLiveLocation();
-    try{ mapInstance.remove(); }catch(e){}
-    mapInstance = null;
-  }
 
   const active = document.activeElement;
   let restore = null;
@@ -501,28 +498,33 @@ function render(){
     restore = {id:active.id, start:active.selectionStart, end:active.selectionEnd};
   }
 
-  let html = '<div class="tabpage">';
-  html += renderTabBody();
-  html += '</div>';
+  const mapAlreadyLive = (State.tab==='map' && !!mapInstance);
 
-  if(State.tab !== 'map'){
+  if(!mapAlreadyLive){
+    if(mapInstance){ stopLiveLocation(); try{ mapInstance.remove(); }catch(e){} mapInstance=null; }
+
+    let html = '<div class="tabpage">';
+    html += renderTabBody();
+    html += '</div>';
     html += renderNav();
     if(State.tab==='today') html += fabHtml('addTask','+');
-  } else {
-    html += renderNav();
+
+    el.innerHTML = html;
+
+    if(State.tab==='map') initMap();
   }
 
   if(State.detail){
-    html += renderDetail(State.detail);
-  }
-
-  el.innerHTML = html;
-
-  if(State.tab==='map' && !State.detail) initMap();
-  if(State.detail && (State.detail.type==='addClient' || State.detail.type==='editClient')) initMiniMap(State.detail);
-  if(State.detail && State.detail.type==='addOrder'){
-    const sel = document.getElementById('o_product');
-    if(sel) App.fillOrderPrice(sel.value);
+    detailEl.style.display = 'block';
+    detailEl.innerHTML = renderDetail(State.detail);
+    if(State.detail.type==='addClient' || State.detail.type==='editClient') initMiniMap(State.detail);
+    if(State.detail.type==='addOrder'){
+      const sel = document.getElementById('o_product');
+      if(sel) App.fillOrderPrice(sel.value);
+    }
+  } else {
+    detailEl.style.display = 'none';
+    detailEl.innerHTML = '';
   }
 
   if(restore){
@@ -648,13 +650,18 @@ function renderMapTab(){
   </div>`;
 }
 
+function clientMatchesQuery(c, q){
+  if(!q) return true;
+  return (c.name && c.name.toLowerCase().includes(q)) || (c.contactName && c.contactName.toLowerCase().includes(q));
+}
+
 function mapResultsHtml(query){
   const q = query.trim().toLowerCase();
   if(!q) return '';
-  const matches = State.clients.filter(c=> c.name.toLowerCase().includes(q));
+  const matches = State.clients.filter(c=> clientMatchesQuery(c, q));
   if(matches.length){
     return matches.map(c=>`
-      <div class="map-result-item" onclick="App.flyToClient('${c.id}')">${esc(c.name)} <span style="color:var(--text-faint);font-family:var(--font-mono);font-size:11px;">— ${esc(c.address||'')}</span></div>
+      <div class="map-result-item" onclick="App.flyToClient('${c.id}')">${esc(c.name)}${c.contactName && c.contactName.toLowerCase().includes(q) ? ' — '+esc(c.contactName) : ''} <span style="color:var(--text-faint);font-family:var(--font-mono);font-size:11px;">${esc(c.address||'')}</span></div>
     `).join('');
   }
   return `<div class="map-result-item" onclick="App.submitMapSearch(document.getElementById('mapSearchInput').value)">Chercher « ${esc(query)} » comme adresse ↵</div>`;
@@ -853,7 +860,7 @@ function renderCRM(){
 function clientResultsHtml(){
   const q = State.clientSearch.trim().toLowerCase();
   let list = [...State.clients].sort((a,b)=>a.name.localeCompare(b.name,'fr'));
-  if(q) list = list.filter(c=>c.name.toLowerCase().includes(q));
+  if(q) list = list.filter(c=>clientMatchesQuery(c, q));
 
   if(!list.length){
     return `<div class="empty"><div class="tag">${State.clients.length? 'Aucun résultat':'Pas encore de client'}</div>
@@ -1174,7 +1181,7 @@ function taskForm(){
 function initMiniMap(detail){
   const container = document.getElementById('minimap');
   if(!container) return;
-  if(miniMapInstance){ miniMapInstance.remove(); miniMapInstance=null; }
+  if(miniMapInstance){ try{ miniMapInstance.remove(); }catch(e){} miniMapInstance=null; }
   const c = detail.id ? State.clients.find(x=>x.id===detail.id) : null;
   const lat = (c&&c.lat!=null)? c.lat : (detail.presetLat!=null? detail.presetLat : 48.8566);
   const lng = (c&&c.lng!=null)? c.lng : (detail.presetLng!=null? detail.presetLng : 2.3522);
@@ -1250,7 +1257,7 @@ const App = {
     if(!query) return;
     const resultsEl = document.getElementById('mapResults');
     if(resultsEl){ resultsEl.style.display='none'; }
-    const match = State.clients.find(c=> c.name.toLowerCase().includes(query.toLowerCase()) && c.lat!=null);
+    const match = State.clients.find(c=> clientMatchesQuery(c, query.toLowerCase()) && c.lat!=null);
     if(match){ App.flyToClient(match.id); return; }
     if(!mapInstance) return;
     showToast('Recherche de l’adresse…');
